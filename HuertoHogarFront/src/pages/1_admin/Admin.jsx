@@ -2,6 +2,7 @@ import { useContext, useState, useEffect } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { ProductContext } from '../../context/ProductContext';
 import { Navigate } from 'react-router-dom';
+import { PEDIDOS_API } from '../../config/api';
 
 const ESTADOS_PEDIDO = ['Pedido Confirmado', 'En Preparación', 'En Camino', 'Entregado'];
 
@@ -16,6 +17,8 @@ const Admin = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [detailProduct, setDetailProduct] = useState(null);
+  const [detailOrder, setDetailOrder] = useState(null);
 
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [formData, setFormData] = useState({
@@ -28,7 +31,7 @@ const Admin = () => {
   useEffect(() => {
     if (activeTab === 'ordenes' && (isAdmin || isVendedor)) {
       setLoadingPedidos(true);
-      fetch('http://localhost:8082/api/v1/pedidos', {
+      fetch(PEDIDOS_API, {
         headers: { ...authHeader() }
       })
         .then((res) => (res.ok ? res.json() : []))
@@ -88,6 +91,22 @@ const Admin = () => {
     setShowDeleteModal(false);
   };
 
+  const handleChangeOrderStatus = async (codigo, nuevoEstado) => {
+    try {
+      const res = await fetch(`${PEDIDOS_API}/${codigo}/estado`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeader() },
+        body: JSON.stringify({ estado: Number(nuevoEstado) }),
+      });
+      if (res.ok) {
+        const actualizado = await res.json();
+        setPedidos((prev) => prev.map((p) => (p.codigo === codigo ? actualizado : p)));
+      }
+    } catch (error) {
+      console.error('Error al actualizar estado del pedido:', error);
+    }
+  };
+
   return (
     <>
       <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -140,26 +159,40 @@ const Admin = () => {
                     <th className="py-2">Categoría</th>
                     <th className="py-2">Precio</th>
                     <th className="py-2">Stock</th>
-                    {isAdmin && <th className="text-center rounded-top-right py-2">Acciones</th>}
+                    <th className="text-center rounded-top-right py-2">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {products.map(p => (
+                  {products.map((p) => (
                     <tr key={p.id}>
                       <td className="ps-3 fw-bold text-secondary">{p.codigo || p.id}</td>
                       <td>
-                        <img src={p.image || 'https://via.placeholder.com/50'} alt={p.name} className="rounded" style={{ width: "40px", height: "40px", objectFit: "cover" }} />
+                        <img
+                          src={p.image || 'https://via.placeholder.com/50'}
+                          alt={p.name}
+                          className="rounded"
+                          style={{ width: "40px", height: "40px", objectFit: "cover" }}
+                        />
                       </td>
                       <td className="fw-semibold">{p.name}</td>
                       <td><span className="badge bg-light text-dark border">{p.categoria || 'N/A'}</span></td>
                       <td className="text-success fw-bold">${p.price?.toLocaleString('es-CL')}</td>
                       <td>{p.stock || 0} {p.unidad || 'u'}</td>
-                      {isAdmin && (
-                        <td className="text-center">
-                          <button className="btn btn-sm btn-outline-primary me-1" onClick={() => handleOpenEdit(p)}>Editar</button>
-                          <button className="btn btn-sm btn-outline-danger" onClick={() => handleOpenDelete(p)}>Eliminar</button>
-                        </td>
-                      )}
+                      <td className="text-center">
+                        <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => setDetailProduct(p)}>
+                          Ver Detalle
+                        </button>
+                        {isAdmin && (
+                          <>
+                            <button className="btn btn-sm btn-outline-primary me-1" onClick={() => handleOpenEdit(p)}>
+                              Editar
+                            </button>
+                            <button className="btn btn-sm btn-outline-danger" onClick={() => handleOpenDelete(p)}>
+                              Eliminar
+                            </button>
+                          </>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -186,19 +219,32 @@ const Admin = () => {
                       <th className="py-2">Fecha</th>
                       <th className="py-2">Estado</th>
                       <th className="py-2">Productos</th>
-                      <th className="pe-3 text-end py-2">Total</th>
+                      <th className="text-end py-2">Total</th>
+                      <th className="pe-3 text-center py-2">Detalle</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {pedidos.map(o => (
+                    {pedidos.map((o) => (
                       <tr key={o.codigo}>
                         <td className="ps-3 fw-bold text-success">{o.codigo}</td>
                         <td>#{o.usuarioId}</td>
                         <td>{o.fechaPedido}</td>
                         <td>
-                          <span className="badge bg-light text-dark border">
-                            {ESTADOS_PEDIDO[o.estado] ?? `Estado ${o.estado}`}
-                          </span>
+                          {isAdmin ? (
+                            <select
+                              className="form-select form-select-sm"
+                              value={o.estado}
+                              onChange={(e) => handleChangeOrderStatus(o.codigo, e.target.value)}
+                            >
+                              {ESTADOS_PEDIDO.map((label, idx) => (
+                                <option key={idx} value={idx}>{label}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="badge bg-light text-dark border">
+                              {ESTADOS_PEDIDO[o.estado] ?? `Estado ${o.estado}`}
+                            </span>
+                          )}
                         </td>
                         <td>
                           {(o.items || []).map((it, idx) => (
@@ -207,13 +253,75 @@ const Admin = () => {
                             </div>
                           ))}
                         </td>
-                        <td className="pe-3 text-end fw-bold">${o.total?.toLocaleString('es-CL')}</td>
+                        <td className="text-end fw-bold">${o.total?.toLocaleString('es-CL')}</td>
+                        <td className="pe-3 text-center">
+                          <button className="btn btn-sm btn-outline-secondary" onClick={() => setDetailOrder(o)}>
+                            Ver Detalle
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detalle Producto (Admin y Vendedor) */}
+      {detailProduct && (
+        <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content border-0 shadow">
+              <div className="modal-header bg-success text-white border-0">
+                <h5 className="modal-title fw-bold">Detalle del Producto</h5>
+                <button type="button" className="btn-close btn-close-white" onClick={() => setDetailProduct(null)}></button>
+              </div>
+              <div className="modal-body p-4">
+                <p className="mb-2"><strong>Codigo:</strong> {detailProduct.codigo}</p>
+                <p className="mb-2"><strong>Nombre:</strong> {detailProduct.name}</p>
+                <p className="mb-2"><strong>Categoria:</strong> {detailProduct.categoria}</p>
+                <p className="mb-2"><strong>Precio:</strong> ${detailProduct.price?.toLocaleString('es-CL')} / {detailProduct.unidad}</p>
+                <p className="mb-2"><strong>Stock disponible:</strong> {detailProduct.stock}</p>
+                <p className="mb-2"><strong>Origen:</strong> {detailProduct.origen || 'No especificado'}</p>
+                <p className="mb-0"><strong>Descripcion:</strong> {detailProduct.descripcion || 'Sin descripcion'}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detalle Orden (Admin y Vendedor) */}
+      {detailOrder && (
+        <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} tabIndex="-1">
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content border-0 shadow">
+              <div className="modal-header bg-success text-white border-0">
+                <h5 className="modal-title fw-bold">Detalle de la Orden {detailOrder.codigo}</h5>
+                <button type="button" className="btn-close btn-close-white" onClick={() => setDetailOrder(null)}></button>
+              </div>
+              <div className="modal-body p-4">
+                <p className="mb-2"><strong>Usuario ID:</strong> #{detailOrder.usuarioId}</p>
+                <p className="mb-2"><strong>Fecha pedido:</strong> {detailOrder.fechaPedido}</p>
+                <p className="mb-2"><strong>Entrega estimada:</strong> {detailOrder.fechaEntregaEstimada}</p>
+                <p className="mb-3">
+                  <strong>Estado:</strong> {ESTADOS_PEDIDO[detailOrder.estado] ?? `Estado ${detailOrder.estado}`}
+                </p>
+                <h6>Items:</h6>
+                <ul className="list-group mb-3">
+                  {(detailOrder.items || []).map((it, idx) => (
+                    <li key={idx} className="list-group-item d-flex justify-content-between">
+                      <span>{it.cantidad}x {it.nombre}</span>
+                      <strong>${(it.precioUnitario * it.cantidad).toLocaleString('es-CL')}</strong>
+                    </li>
+                  ))}
+                </ul>
+                <div className="text-end fs-5 fw-bold text-success">
+                  Total: ${detailOrder.total?.toLocaleString('es-CL')} CLP
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

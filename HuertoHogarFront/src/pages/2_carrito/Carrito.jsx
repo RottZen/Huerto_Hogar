@@ -1,10 +1,11 @@
 import { useContext, useState } from 'react';
 import { CartContext } from '../../context/CartContext';
 import { AuthContext } from '../../context/AuthContext';
+import { PEDIDOS_API } from '../../config/api';
 
 const Carrito = () => {
   const { cart, updateQuantity, removeFromCart, cartTotal, clearCart } = useContext(CartContext);
-  const { user, authHeader } = useContext(AuthContext);
+  const { user, authHeader, refreshSession } = useContext(AuthContext);
 
   const [ordering, setOrdering] = useState(false);
   const [orderError, setOrderError] = useState('');
@@ -30,7 +31,7 @@ const Carrito = () => {
         items: cart.map(item => ({ productoId: item.id, quantity: item.quantity })),
       };
 
-      const res = await fetch('http://localhost:8082/api/v1/pedidos', {
+      const res = await fetch(PEDIDOS_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify(body),
@@ -45,7 +46,8 @@ const Carrito = () => {
 
       const pedido = await res.json();
       clearCart();
-      alert(`¡Pedido confirmado! Tu código es: ${pedido.codigo}. Puedes rastrearlo en "Seguimiento de Pedido".`);
+      await refreshSession?.();
+      alert(`Pedido confirmado. Tu codigo es: ${pedido.codigo}. Puedes rastrearlo en "Seguimiento de Pedido".`);
     } catch {
       setOrderError('No se pudo conectar con el servidor. Verifica que el backend esté activo.');
     }

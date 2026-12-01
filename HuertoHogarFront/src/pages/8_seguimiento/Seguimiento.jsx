@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PEDIDOS_API } from '../../config/api';
 
 const ESTADOS = ["Pedido Confirmado", "En Preparación", "En Camino", "Entregado"];
 
@@ -28,7 +29,7 @@ const Seguimiento = () => {
       setPedidoEncontrado(null);
 
       try {
-          const res = await fetch(`http://localhost:8082/api/v1/pedidos/${codigoBuscado}`);
+          const res = await fetch(`${PEDIDOS_API}/${codigoBuscado}`);
           if (res.status === 404) {
               setErrorBuscando(true);
               setBuscando(false);

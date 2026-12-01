@@ -24,7 +24,7 @@ describe('Reusable Components', () => {
       expect(screen.getByRole('link', { name: /^Inicio$/i })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /^Catalogo$/i })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /Mi Cuenta/i })).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /Panel de Control/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Panel Admin/i })).not.toBeInTheDocument();
     });
 
     it('displays cart item count badge when items are in cart', () => {
@@ -76,7 +76,24 @@ describe('Reusable Components', () => {
         </MemoryRouter>
       );
 
-      expect(screen.getByRole('link', { name: /Panel de Control/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Panel Admin/i })).toBeInTheDocument();
+    });
+
+    it('hides store links and cart when user role is vendedor', () => {
+      render(
+        <MemoryRouter>
+          <AuthContext.Provider value={{ user: { email: 'vendedor@huertohogar.cl', role: 'vendedor' }, logout: vi.fn() }}>
+            <CartContext.Provider value={{ cart: [] }}>
+              <Navbar />
+            </CartContext.Provider>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      );
+
+      expect(screen.getByRole('link', { name: /Panel Vendedor/i })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /^Inicio$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /^Catalogo$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Carrito/i })).not.toBeInTheDocument();
     });
   });
 

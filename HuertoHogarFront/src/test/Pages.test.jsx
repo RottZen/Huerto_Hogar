@@ -64,34 +64,49 @@ describe('Page Components', () => {
     it('renders empty cart view when cart is empty', () => {
       render(
         <MemoryRouter>
-          <CartContext.Provider value={{ cart: [], cartTotal: 0 }}>
-            <Carrito />
-          </CartContext.Provider>
+          <AuthContext.Provider value={{ user: null, authHeader: () => ({}), refreshSession: vi.fn() }}>
+            <CartContext.Provider value={{ cart: [], cartTotal: 0 }}>
+              <Carrito />
+            </CartContext.Provider>
+          </AuthContext.Provider>
         </MemoryRouter>
       );
 
       expect(screen.getByText(/El carrito está vacío./i)).toBeInTheDocument();
     });
 
-    it('renders cart items and handles checkout via alerts', () => {
+    it('renders cart items and handles checkout via alerts', async () => {
       window.alert = vi.fn();
       const mockUpdate = vi.fn();
       const mockRemove = vi.fn();
       const mockClear = vi.fn();
+      const mockRefresh = vi.fn();
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ codigo: 'HH-1001' }),
+      });
 
       render(
         <MemoryRouter>
-          <CartContext.Provider
+          <AuthContext.Provider
             value={{
-              cart: [{ id: 1, name: 'Semillas de Tomate', price: 1500, quantity: 2, image: '' }],
-              updateQuantity: mockUpdate,
-              removeFromCart: mockRemove,
-              clearCart: mockClear,
-              cartTotal: 3000,
+              user: { id: 2, email: 'cliente@correo.com', role: 'user' },
+              authHeader: () => ({ Authorization: 'Bearer token' }),
+              refreshSession: mockRefresh,
             }}
           >
-            <Carrito />
-          </CartContext.Provider>
+            <CartContext.Provider
+              value={{
+                cart: [{ id: 1, name: 'Semillas de Tomate', price: 1500, quantity: 2, image: '' }],
+                updateQuantity: mockUpdate,
+                removeFromCart: mockRemove,
+                clearCart: mockClear,
+                cartTotal: 3000,
+              }}
+            >
+              <Carrito />
+            </CartContext.Provider>
+          </AuthContext.Provider>
         </MemoryRouter>
       );
 
@@ -103,8 +118,10 @@ describe('Page Components', () => {
       expect(mockUpdate).toHaveBeenCalledWith(1, 3);
 
       const checkoutBtn = screen.getByRole('button', { name: /Confirmar pedido/i });
-      fireEvent.click(checkoutBtn);
-      expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('¡Pedido confirmado!'));
+      await act(async () => {
+        fireEvent.click(checkoutBtn);
+      });
+      expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('Pedido confirmado'));
       expect(mockClear).toHaveBeenCalled();
     });
   });
@@ -143,7 +160,7 @@ describe('Page Components', () => {
     it('blocks unauthorized access if user is not admin', () => {
       render(
         <MemoryRouter>
-          <AuthContext.Provider value={{ user: { email: 'user@user.com', role: 'user' } }}>
+          <AuthContext.Provider value={{ user: { email: 'user@user.com', role: 'user' }, authHeader: () => ({}) }}>
             <ProductContext.Provider value={{ products: [], addProduct: vi.fn(), deleteProduct: vi.fn() }}>
               <Admin />
             </ProductContext.Provider>
@@ -152,7 +169,7 @@ describe('Page Components', () => {
       );
 
       // It redirects to / (so nothing renders)
-      expect(screen.queryByText(/Gestión de Productos/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Panel de Administración/i)).not.toBeInTheDocument();
     });
 
     it('renders admin dashboard and allows adding products', async () => {
@@ -160,7 +177,7 @@ describe('Page Components', () => {
       
       render(
         <MemoryRouter>
-          <AuthContext.Provider value={{ user: { email: 'admin@admin.com', role: 'admin' } }}>
+          <AuthContext.Provider value={{ user: { email: 'admin@admin.com', role: 'admin' }, authHeader: () => ({}) }}>
             <ProductContext.Provider value={{ products: mockProducts, addProduct: mockAddProduct, deleteProduct: vi.fn() }}>
               <Admin />
             </ProductContext.Provider>
@@ -168,7 +185,7 @@ describe('Page Components', () => {
         </MemoryRouter>
       );
 
-      expect(screen.getByText(/Gestión de Productos/i)).toBeInTheDocument();
+      expect(screen.getByText(/Panel de Administración/i)).toBeInTheDocument();
       
       const openAddBtn = screen.getByRole('button', { name: /\+ Nuevo Producto/i });
       fireEvent.click(openAddBtn);

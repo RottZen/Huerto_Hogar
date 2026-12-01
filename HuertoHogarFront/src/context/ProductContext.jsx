@@ -1,10 +1,9 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useState, useEffect, useMemo, useCallback, useContext } from 'react';
 import { AuthContext } from './AuthContext';
+import { PRODUCTOS_API } from '../config/api';
 
 export const ProductContext = createContext();
-
-const API_URL = 'http://localhost:8080/api/v1/productos';
 
 export const ProductProvider = ({ children }) => {
   const { authHeader } = useContext(AuthContext);
@@ -12,7 +11,7 @@ export const ProductProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(API_URL)
+    fetch(PRODUCTOS_API)
       .then((res) => {
         if (!res.ok) throw new Error('Error al cargar productos');
         return res.json();
@@ -29,7 +28,7 @@ export const ProductProvider = ({ children }) => {
 
   const addProduct = useCallback(async (product) => {
     try {
-      const res = await fetch(API_URL, {
+      const res = await fetch(PRODUCTOS_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify(product),
@@ -45,7 +44,7 @@ export const ProductProvider = ({ children }) => {
 
   const updateProduct = useCallback(async (id, updatedProduct) => {
     try {
-      const res = await fetch(`${API_URL}/${id}`, {
+      const res = await fetch(`${PRODUCTOS_API}/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify(updatedProduct),
@@ -61,7 +60,7 @@ export const ProductProvider = ({ children }) => {
 
   const deleteProduct = useCallback(async (id) => {
     try {
-      const res = await fetch(`${API_URL}/${id}`, {
+      const res = await fetch(`${PRODUCTOS_API}/${id}`, {
         method: 'DELETE',
         headers: { ...authHeader() },
       });
