@@ -16,7 +16,7 @@ import { AuthContext } from './context/AuthContext';
 import './App.css';
 
 // Ruta que requiere estar autenticado
-const ProtectedRoute = ({ children, requireAdmin, requireVendedor }) => {
+const ProtectedRoute = ({ children, requireAdmin, requireVendedor, blockVendedor }) => {
   const { user } = useContext(AuthContext);
 
   if (!user) {
@@ -31,6 +31,19 @@ const ProtectedRoute = ({ children, requireAdmin, requireVendedor }) => {
     return <Navigate to="/" replace />;
   }
 
+  if (blockVendedor && user.role === 'vendedor') {
+    return <Navigate to="/admin" replace />;
+  }
+
+  return children;
+};
+
+// Ruta de tienda publica que restringe el acceso al vendedor
+const StoreRoute = ({ children }) => {
+  const { user } = useContext(AuthContext);
+  if (user?.role === 'vendedor') {
+    return <Navigate to="/admin" replace />;
+  }
   return children;
 };
 
@@ -41,16 +54,16 @@ function App() {
         <Navbar />
         <main className="flex-grow-1 container mt-4">
           <Routes>
-            <Route path="/" element={<Inicio />} />
-            <Route path="/catalogo" element={<Catalogo />} />
-            <Route path="/carrito" element={<Carrito />} />
+            <Route path="/" element={<StoreRoute><Inicio /></StoreRoute>} />
+            <Route path="/catalogo" element={<StoreRoute><Catalogo /></StoreRoute>} />
+            <Route path="/carrito" element={<StoreRoute><Carrito /></StoreRoute>} />
             <Route path="/login" element={<Login />} />
             <Route path="/registro" element={<Registro />} />
-            <Route path="/seguimiento" element={<Seguimiento />} />
+            <Route path="/seguimiento" element={<StoreRoute><Seguimiento /></StoreRoute>} />
             <Route
               path="/perfil"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute blockVendedor>
                   <Perfil />
                 </ProtectedRoute>
               }

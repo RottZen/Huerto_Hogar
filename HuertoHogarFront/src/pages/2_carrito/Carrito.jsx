@@ -1,29 +1,35 @@
 import { useContext, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { CartContext } from '../../context/CartContext';
 import { AuthContext } from '../../context/AuthContext';
+import { ProductContext } from '../../context/ProductContext';
 import { PEDIDOS_API } from '../../config/api';
 
 const Carrito = () => {
   const { cart, updateQuantity, removeFromCart, cartTotal, clearCart } = useContext(CartContext);
   const { user, authHeader, refreshSession } = useContext(AuthContext);
+  const productContext = useContext(ProductContext);
 
   const [ordering, setOrdering] = useState(false);
   const [orderError, setOrderError] = useState('');
+  const [orderSuccess, setOrderSuccess] = useState(null);
 
   const formatPrice = (value) => `$${(value || 0).toLocaleString('es-CL')}`;
 
   const handleConfirm = async () => {
+    setOrderError('');
+    setOrderSuccess(null);
+
     if (cart.length === 0) {
-      alert('Tu carrito está vacío. Agrega productos antes de confirmar.');
+      setOrderError('Tu carrito está vacío. Agrega productos antes de confirmar.');
       return;
     }
     if (!user) {
-      alert('Debes iniciar sesión para confirmar tu pedido.');
+      setOrderError('Debes iniciar sesión para confirmar tu pedido.');
       return;
     }
 
     setOrdering(true);
-    setOrderError('');
 
     try {
       const body = {
@@ -47,7 +53,8 @@ const Carrito = () => {
       const pedido = await res.json();
       clearCart();
       await refreshSession?.();
-      alert(`Pedido confirmado. Tu codigo es: ${pedido.codigo}. Puedes rastrearlo en "Seguimiento de Pedido".`);
+      await productContext?.refreshProducts?.();
+      setOrderSuccess({ codigo: pedido.codigo });
     } catch {
       setOrderError('No se pudo conectar con el servidor. Verifica que el backend esté activo.');
     }
@@ -55,8 +62,16 @@ const Carrito = () => {
   };
 
   return (
-    <main className="container my-5 flex-grow-1">
+    <section className="container my-5 flex-grow-1">
         <h2 className="mb-4 text-center">Tu Carrito de Compras</h2>
+        {orderSuccess && (
+          <div className="alert alert-success" role="alert">
+            Pedido confirmado. Tu código es: <strong>{orderSuccess.codigo}</strong>.{' '}
+            <Link to={`/seguimiento?codigo=${encodeURIComponent(orderSuccess.codigo)}`} className="alert-link">
+              Rastrear pedido
+            </Link>
+          </div>
+        )}
         <div className="row">
              <div className="col-lg-8 mb-4">
                 <div className="card shadow-sm">
@@ -82,7 +97,7 @@ const Carrito = () => {
                                         <tr key={item.id}>
                                           <td>
                                             <div className="d-flex align-items-center">
-                                              <img src={item.image} alt={item.name} style={{ width: '50px', height: '50px', objectFit: 'cover', marginRight: '10px' }} className="rounded" />
+                                              <img src={item.image || '/assets/img/logo.png'} alt={item.name} style={{ width: '50px', height: '50px', objectFit: 'cover', marginRight: '10px' }} className="rounded" />
                                               <span>{item.name}</span>
                                             </div>
                                           </td>
@@ -91,7 +106,13 @@ const Carrito = () => {
                                             <div className="d-flex align-items-center">
                                               <button className="btn btn-sm btn-outline-secondary" onClick={() => updateQuantity(item.id, item.quantity - 1)}>-</button>
                                               <span className="mx-2">{item.quantity}</span>
-                                              <button className="btn btn-sm btn-outline-secondary" onClick={() => updateQuantity(item.id, item.quantity + 1)}>+</button>
+                                              <button
+                                                className="btn btn-sm btn-outline-secondary"
+                                                disabled={typeof item.stock === 'number' && item.quantity >= item.stock}
+                                                onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                                              >
+                                                +
+                                              </button>
                                             </div>
                                           </td>
                                           <td>{formatPrice(item.price * item.quantity)}</td>
@@ -120,14 +141,14 @@ const Carrito = () => {
                     <strong>Total a pagar:</strong>
                     <strong className="fs-4 text-dark">{formatPrice(cartTotal)} CLP</strong>
                 </div>
-                {orderError && <div className="alert alert-danger">{orderError}</div>}
+                {orderError && <div className="alert alert-danger" role="alert">{orderError}</div>}
                 <button onClick={handleConfirm} disabled={ordering} className="btn btn-primary w-100 btn-lg">
                   {ordering ? 'Confirmando...' : 'Confirmar Pedido'}
                 </button>
             </div>
         </div>
         </div>
-    </main>
+    </section>
   );
 };
 

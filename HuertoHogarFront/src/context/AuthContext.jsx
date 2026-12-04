@@ -88,9 +88,10 @@ export const AuthProvider = ({ children }) => {
       }
 
       const data = await res.json();
+      const userData = { id: data.id, name: data.name, email: data.email, role: data.role, puntos: data.puntos };
       setToken(data.token);
-      setUser({ id: data.id, name: data.name, email: data.email, role: data.role, puntos: data.puntos });
-      return { success: true };
+      setUser(userData);
+      return { success: true, user: userData };
     } catch {
       return { success: false, message: 'No se pudo conectar con el servidor. Verifica que el backend este activo.' };
     }
@@ -115,10 +116,14 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateUser = useCallback((partial) => {
+    setUser((prev) => (prev ? { ...prev, ...partial } : prev));
+  }, []);
+
   const authHeader = useCallback(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, refreshSession, authHeader }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, refreshSession, updateUser, authHeader }}>
       {children}
     </AuthContext.Provider>
   );

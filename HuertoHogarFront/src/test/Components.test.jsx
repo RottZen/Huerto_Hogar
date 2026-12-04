@@ -8,9 +8,9 @@ import Footer from '../components/Footer';
 import ProductCard from '../components/ProductCard';
 import Alert from '../components/Alert';
 
-describe('Reusable Components', () => {
-  describe('Navbar Component', () => {
-    it('renders logo and basic navigation links', () => {
+describe('Componentes Reutilizables', () => {
+  describe('Componente Navbar', () => {
+    it('PU-011: debe renderizar el logo y los enlaces básicos de navegación', () => {
       render(
         <MemoryRouter>
           <AuthContext.Provider value={{ user: null, logout: vi.fn() }}>
@@ -27,7 +27,7 @@ describe('Reusable Components', () => {
       expect(screen.queryByRole('link', { name: /Panel Admin/i })).not.toBeInTheDocument();
     });
 
-    it('displays cart item count badge when items are in cart', () => {
+    it('PU-012: debe mostrar el contador de productos en el carrito', () => {
       const mockCart = [
         { id: 1, name: 'Semillas', quantity: 2 },
         { id: 2, name: 'Tierra', quantity: 3 },
@@ -46,7 +46,7 @@ describe('Reusable Components', () => {
       expect(screen.getByText('5')).toBeInTheDocument();
     });
 
-    it('renders user and logout button when user is logged in', () => {
+    it('PU-013: debe mostrar el botón Salir y ejecutar logout cuando hay sesión iniciada', () => {
       const mockLogout = vi.fn();
       render(
         <MemoryRouter>
@@ -65,7 +65,7 @@ describe('Reusable Components', () => {
       expect(mockLogout).toHaveBeenCalledTimes(1);
     });
 
-    it('renders admin link when user role is admin', () => {
+    it('PU-014: debe mostrar el enlace Panel Admin para el rol administrador', () => {
       render(
         <MemoryRouter>
           <AuthContext.Provider value={{ user: { email: 'admin@example.com', role: 'admin' }, logout: vi.fn() }}>
@@ -79,7 +79,7 @@ describe('Reusable Components', () => {
       expect(screen.getByRole('link', { name: /Panel Admin/i })).toBeInTheDocument();
     });
 
-    it('hides store links and cart when user role is vendedor', () => {
+    it('PU-015: debe ocultar los enlaces de la tienda y el carrito para el rol vendedor', () => {
       render(
         <MemoryRouter>
           <AuthContext.Provider value={{ user: { email: 'vendedor@huertohogar.cl', role: 'vendedor' }, logout: vi.fn() }}>
@@ -97,15 +97,15 @@ describe('Reusable Components', () => {
     });
   });
 
-  describe('Footer Component', () => {
-    it('renders copyright with current year and brand name', () => {
+  describe('Componente Footer', () => {
+    it('PU-016: debe renderizar los derechos de autor y el nombre de la marca', () => {
       render(<Footer />);
       expect(screen.getByText(/HuertoHogar/i)).toBeInTheDocument();
       expect(screen.getByText(/Todos los derechos reservados/i)).toBeInTheDocument();
     });
   });
 
-  describe('ProductCard Component', () => {
+  describe('Componente ProductCard', () => {
     const mockProduct = {
       id: 101,
       name: 'Macetero Ecológico',
@@ -114,7 +114,7 @@ describe('Reusable Components', () => {
       image: 'https://example.com/macetero.jpg',
     };
 
-    it('renders product details correctly', () => {
+    it('PU-017: debe renderizar correctamente los detalles del producto', () => {
       render(
         <CartContext.Provider value={{ addToCart: vi.fn() }}>
           <ProductCard product={mockProduct} />
@@ -128,7 +128,7 @@ describe('Reusable Components', () => {
       expect(image).toHaveAttribute('src', 'https://example.com/macetero.jpg');
     });
 
-    it('calls custom onAddToCart callback when add button is clicked', () => {
+    it('PU-018: debe ejecutar la función personalizada onAddToCart al hacer clic en agregar', () => {
       const handleAddToCart = vi.fn();
       render(
         <CartContext.Provider value={{ addToCart: vi.fn() }}>
@@ -143,8 +143,7 @@ describe('Reusable Components', () => {
       expect(handleAddToCart).toHaveBeenCalledWith(mockProduct);
     });
 
-    it('calls CartContext.addToCart when no custom callback is provided', () => {
-      window.alert = vi.fn();
+    it('PU-019: debe usar CartContext.addToCart cuando no se pasa una función personalizada', () => {
       const mockContextAddToCart = vi.fn();
       render(
         <CartContext.Provider value={{ addToCart: mockContextAddToCart }}>
@@ -157,19 +156,19 @@ describe('Reusable Components', () => {
 
       expect(mockContextAddToCart).toHaveBeenCalledTimes(1);
       expect(mockContextAddToCart).toHaveBeenCalledWith(mockProduct);
-      expect(window.alert).toHaveBeenCalledWith('¡Producto agregado al carrito!');
+      expect(screen.getByRole('button', { name: /¡Agregado al carrito!/i })).toBeInTheDocument();
     });
   });
 
-  describe('Alert Component', () => {
-    it('renders message and role="alert"', () => {
+  describe('Componente Alert', () => {
+    it('PU-020: debe renderizar el mensaje con el atributo role="alert"', () => {
       render(<Alert type="success" message="Operación exitosa" />);
       const alertElem = screen.getByRole('alert');
       expect(alertElem).toBeInTheDocument();
       expect(screen.getByText('Operación exitosa')).toBeInTheDocument();
     });
 
-    it('renders close button and closes when clicked', () => {
+    it('PU-021: debe renderizar el botón de cierre y ocultar la alerta al hacer clic', () => {
       const handleClose = vi.fn();
       render(<Alert type="danger" message="Error de prueba" dismissible onClose={handleClose} />);
       const closeBtn = screen.getByRole('button', { name: /cerrar notificación/i });

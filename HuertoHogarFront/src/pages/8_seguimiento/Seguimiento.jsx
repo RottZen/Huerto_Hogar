@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PEDIDOS_API } from '../../config/api';
 
 const ESTADOS = ["Pedido Confirmado", "En Preparación", "En Camino", "Entregado"];
@@ -9,14 +10,14 @@ const formatearFecha = (fechaISO) => {
 };
 
 const Seguimiento = () => {
-  const [codigo, setCodigo] = useState('');
+  const [searchParams] = useSearchParams();
+  const [codigo, setCodigo] = useState(() => searchParams.get('codigo') || '');
   const [pedidoEncontrado, setPedidoEncontrado] = useState(null);
   const [errorBuscando, setErrorBuscando] = useState(false);
   const [buscando, setBuscando] = useState(false);
 
-  const buscarPedido = async (e) => {
-      e?.preventDefault();
-      const codigoBuscado = codigo.trim().toUpperCase();
+  const consultarCodigo = useCallback(async (valor) => {
+      const codigoBuscado = valor.trim().toUpperCase();
 
       if (codigoBuscado === '') {
           setPedidoEncontrado(null);
@@ -44,14 +45,27 @@ const Seguimiento = () => {
           setErrorBuscando(true);
       }
       setBuscando(false);
+  }, []);
+
+  useEffect(() => {
+    const codigoParam = searchParams.get('codigo');
+    if (codigoParam) {
+      setCodigo(codigoParam);
+      consultarCodigo(codigoParam);
+    }
+  }, [searchParams, consultarCodigo]);
+
+  const buscarPedido = async (e) => {
+      e?.preventDefault();
+      await consultarCodigo(codigo);
   };
 
   return (
-    <main className="container my-5 flex-grow-1">
+    <section className="container my-5 flex-grow-1">
         <h2 className="text-center mb-4">Seguimiento de Pedido</h2>
         <div className="row justify-content-center">
             <div className="col-md-6">
-                <div className="card shadow-sm p-4">
+                <form className="card shadow-sm p-4" onSubmit={buscarPedido}>
                     <div className="mb-3">
                         <label htmlFor="input-codigo-pedido" className="form-label">Ingrese su número de pedido</label>
                         <input 
@@ -61,13 +75,12 @@ const Seguimiento = () => {
                           placeholder="Ej: HH-1001"
                           value={codigo}
                           onChange={(e) => setCodigo(e.target.value)}
-                          onKeyUp={(e) => e.key === 'Enter' && buscarPedido()}
                         />
                     </div>
-                    <button id="btn-buscar-pedido" className="btn btn-success w-100" onClick={buscarPedido} disabled={buscando}>
+                    <button id="btn-buscar-pedido" type="submit" className="btn btn-success w-100" disabled={buscando}>
                       {buscando ? 'Buscando...' : 'Consultar Estado'}
                     </button>
-                </div>
+                </form>
 
                 <div id="resultado-rastreo" className="mt-4">
                   {errorBuscando && (
@@ -100,7 +113,7 @@ const Seguimiento = () => {
                 </div>
             </div>
         </div>
-    </main>
+    </section>
   );
 };
 

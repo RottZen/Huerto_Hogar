@@ -19,7 +19,7 @@ const Catalogo = () => {
   }, [products, searchTerm, activeCategory]);
 
   return (
-    <main className="container my-5 flex-grow-1">
+    <section className="container my-5 flex-grow-1">
         <div className="text-center p-5 mb-5 rounded-4 shadow-sm bg-light">
             <h2 className="fw-bold text-success mb-3" style={{ fontFamily: "'Playfair Display', serif" }}>Nuestro Catálogo</h2>
             <p className="text-secondary lead mb-0">Productos frescos, directo desde el campo hasta tu mesa.</p>
@@ -59,7 +59,7 @@ const Catalogo = () => {
                 ))
             )}
         </div>
-    </main>
+    </section>
   );
 };
 

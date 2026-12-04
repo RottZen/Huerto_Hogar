@@ -10,21 +10,23 @@ export const ProductProvider = ({ children }) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch(PRODUCTOS_API)
-      .then((res) => {
-        if (!res.ok) throw new Error('Error al cargar productos');
-        return res.json();
-      })
-      .then((data) => {
-        setProducts(data);
-        setLoading(false);
-      })
-      .catch((error) => {
-        console.error('Error conectando a Spring Boot:', error);
-        setLoading(false);
-      });
+  const refreshProducts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(PRODUCTOS_API);
+      if (!res.ok) throw new Error('Error al cargar productos');
+      const data = await res.json();
+      setProducts(data);
+    } catch (error) {
+      console.error('Error conectando a Spring Boot:', error);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    refreshProducts();
+  }, [refreshProducts]);
 
   const addProduct = useCallback(async (product) => {
     try {
@@ -33,12 +35,16 @@ export const ProductProvider = ({ children }) => {
         headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify(product),
       });
-      if (res.ok) {
-        const nuevoProducto = await res.json();
-        setProducts((prev) => [...prev, nuevoProducto]);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        return { success: false, message: err.message || 'No se pudo agregar el producto.' };
       }
+      const nuevoProducto = await res.json();
+      setProducts((prev) => [...prev, nuevoProducto]);
+      return { success: true, data: nuevoProducto };
     } catch (error) {
       console.error('Error al guardar producto:', error);
+      return { success: false, message: 'No se pudo conectar con el servidor de productos.' };
     }
   }, [authHeader]);
 
@@ -49,12 +55,16 @@ export const ProductProvider = ({ children }) => {
         headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify(updatedProduct),
       });
-      if (res.ok) {
-        const productoModificado = await res.json();
-        setProducts((prev) => prev.map((p) => (p.id === id ? productoModificado : p)));
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        return { success: false, message: err.message || 'No se pudo actualizar el producto.' };
       }
+      const productoModificado = await res.json();
+      setProducts((prev) => prev.map((p) => (p.id === id ? productoModificado : p)));
+      return { success: true, data: productoModificado };
     } catch (error) {
       console.error('Error al actualizar producto:', error);
+      return { success: false, message: 'No se pudo conectar con el servidor de productos.' };
     }
   }, [authHeader]);
 
@@ -64,17 +74,21 @@ export const ProductProvider = ({ children }) => {
         method: 'DELETE',
         headers: { ...authHeader() },
       });
-      if (res.ok) {
-        setProducts((prev) => prev.filter((p) => p.id !== id));
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        return { success: false, message: err.message || 'No se pudo eliminar el producto.' };
       }
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+      return { success: true };
     } catch (error) {
       console.error('Error al eliminar producto:', error);
+      return { success: false, message: 'No se pudo conectar con el servidor de productos.' };
     }
   }, [authHeader]);
 
   const value = useMemo(
-    () => ({ products, loading, addProduct, updateProduct, deleteProduct }),
-    [products, loading, addProduct, updateProduct, deleteProduct]
+    () => ({ products, loading, refreshProducts, addProduct, updateProduct, deleteProduct }),
+    [products, loading, refreshProducts, addProduct, updateProduct, deleteProduct]
   );
 
   return <ProductContext.Provider value={value}>{children}</ProductContext.Provider>;

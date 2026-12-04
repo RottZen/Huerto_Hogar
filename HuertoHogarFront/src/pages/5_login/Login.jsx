@@ -25,32 +25,40 @@ const Login = () => {
     setLoginLoading(true);
     const result = await login(loginEmail, loginPassword);
     setLoginLoading(false);
-    if (result.success) {
-      navigate('/');
+    if (result?.success) {
+      navigate(result.user?.role === 'vendedor' ? '/admin' : '/');
     } else {
-      setLoginError(result.message);
+      setLoginError(result?.message || 'Correo o contraseña incorrectos.');
     }
   };
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setRegError('');
+    if (regName.trim().length < 2) {
+      setRegError('El nombre debe tener al menos 2 caracteres.');
+      return;
+    }
+    if (regPassword.length < 6) {
+      setRegError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
     if (regPassword !== regConfirm) {
       setRegError('Las contraseñas no coinciden.');
       return;
     }
     setRegLoading(true);
-    const result = await register(regName, regEmail, regPassword);
+    const result = await register(regName.trim(), regEmail.trim(), regPassword);
     setRegLoading(false);
-    if (result.success) {
+    if (result?.success) {
       navigate('/');
     } else {
-      setRegError(result.message);
+      setRegError(result?.message || 'No se pudo completar el registro.');
     }
   };
 
   return (
-    <main className="container my-5 flex-grow-1">
+    <section className="container my-5 flex-grow-1">
         <div className="row justify-content-center">
             <div className="col-md-6 col-lg-5">
                 <div className="card shadow-sm border-0 card-auth">
@@ -117,7 +125,7 @@ const Login = () => {
                 </div>
             </div>
         </div>
-    </main>
+    </section>
   );
 };
 

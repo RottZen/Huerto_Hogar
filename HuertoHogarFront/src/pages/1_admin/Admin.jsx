@@ -21,8 +21,9 @@ const Admin = () => {
   const [detailOrder, setDetailOrder] = useState(null);
 
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [actionError, setActionError] = useState('');
   const [formData, setFormData] = useState({
-    codigo: '', nombre: '', categoria: 'frutas', price: '', stock: '', unidad: '', image: '/assets/img/logo.png'
+    codigo: '', nombre: '', categoria: 'frutas', price: '', stock: '', unidad: '', image: '/assets/img/logo.png', origen: '', descripcion: ''
   });
 
   const isAdmin = user?.role === 'admin';
@@ -50,48 +51,95 @@ const Admin = () => {
     return <Navigate to="/" replace />;
   }
 
+  const resetForm = () => setFormData({
+    codigo: '', nombre: '', categoria: 'frutas', price: '', stock: '', unidad: '', image: '/assets/img/logo.png', origen: '', descripcion: ''
+  });
+
+  const handleOpenAdd = () => {
+    setActionError('');
+    resetForm();
+    setShowAddModal(true);
+  };
+
   const handleOpenEdit = (product) => {
+    setActionError('');
     setSelectedProduct(product);
-    setFormData({ ...product, nombre: product.name || product.nombre || '' });
+    setFormData({
+      codigo: product.codigo || '',
+      nombre: product.name || product.nombre || '',
+      categoria: product.categoria || 'frutas',
+      price: product.price ?? '',
+      stock: product.stock ?? '',
+      unidad: product.unidad || '',
+      image: product.image || '/assets/img/logo.png',
+      origen: product.origen || '',
+      descripcion: product.descripcion || '',
+    });
     setShowEditModal(true);
   };
 
   const handleOpenDelete = (product) => {
+    setActionError('');
     setSelectedProduct(product);
     setShowDeleteModal(true);
   };
 
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
-    addProduct({
+    setActionError('');
+    const res = await addProduct({
       codigo: formData.codigo,
       name: formData.nombre,
       categoria: formData.categoria,
       price: Number(formData.price),
       stock: Number(formData.stock),
       unidad: formData.unidad,
-      image: formData.image
+      image: formData.image,
+      origen: formData.origen,
+      descripcion: formData.descripcion,
     });
+    if (res && res.success === false) {
+      setActionError(res.message || 'No se pudo agregar el producto.');
+      return;
+    }
     setShowAddModal(false);
-    setFormData({ codigo: '', nombre: '', categoria: 'frutas', price: '', stock: '', unidad: '', image: '/assets/img/logo.png' });
+    resetForm();
   };
 
-  const handleEditSubmit = (e) => {
+  const handleEditSubmit = async (e) => {
     e.preventDefault();
-    updateProduct(selectedProduct.id, {
+    setActionError('');
+    const res = await updateProduct(selectedProduct.id, {
       ...selectedProduct,
+      codigo: formData.codigo,
       name: formData.nombre,
-      price: Number(formData.price)
+      categoria: formData.categoria,
+      price: Number(formData.price),
+      stock: Number(formData.stock),
+      unidad: formData.unidad,
+      image: formData.image,
+      origen: formData.origen,
+      descripcion: formData.descripcion,
     });
+    if (res && res.success === false) {
+      setActionError(res.message || 'No se pudo actualizar el producto.');
+      return;
+    }
     setShowEditModal(false);
   };
 
-  const confirmDelete = () => {
-    deleteProduct(selectedProduct.id);
+  const confirmDelete = async () => {
+    setActionError('');
+    const res = await deleteProduct(selectedProduct.id);
+    if (res && res.success === false) {
+      setActionError(res.message || 'No se pudo eliminar el producto.');
+      return;
+    }
     setShowDeleteModal(false);
   };
 
   const handleChangeOrderStatus = async (codigo, nuevoEstado) => {
+    setActionError('');
     try {
       const res = await fetch(`${PEDIDOS_API}/${codigo}/estado`, {
         method: 'PUT',
@@ -101,9 +149,13 @@ const Admin = () => {
       if (res.ok) {
         const actualizado = await res.json();
         setPedidos((prev) => prev.map((p) => (p.codigo === codigo ? actualizado : p)));
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setActionError(err.message || 'No se pudo actualizar el estado del pedido.');
       }
     } catch (error) {
       console.error('Error al actualizar estado del pedido:', error);
+      setActionError('No se pudo conectar con el servidor de pedidos.');
     }
   };
 
@@ -121,11 +173,18 @@ const Admin = () => {
           </p>
         </div>
         {isAdmin && activeTab === 'productos' && (
-          <button className="btn btn-success btn-sm shadow-sm rounded-pill px-3 fw-bold" onClick={() => setShowAddModal(true)}>
+          <button className="btn btn-success btn-sm shadow-sm rounded-pill px-3 fw-bold" onClick={handleOpenAdd}>
             + Nuevo Producto
           </button>
         )}
       </div>
+
+      {actionError && (
+        <div className="alert alert-danger alert-dismissible fade show" role="alert">
+          {actionError}
+          <button type="button" className="btn-close" aria-label="Cerrar" onClick={() => setActionError('')}></button>
+        </div>
+      )}
 
       <ul className="nav nav-tabs mb-3">
         <li className="nav-item">
@@ -357,22 +416,30 @@ const Admin = () => {
                     </div>
                     <div className="col-6">
                       <label className="form-label text-muted small fw-bold">Precio ($)</label>
-                      <input type="number" className="form-control" required value={formData.price} onChange={e => setFormData({...formData, price: e.target.value})} />
+                      <input type="number" min="0" className="form-control" required value={formData.price} onChange={e => setFormData({...formData, price: e.target.value})} />
                     </div>
                   </div>
                   <div className="row mb-3">
                     <div className="col-6">
                       <label className="form-label text-muted small fw-bold">Stock Inicial</label>
-                      <input type="number" className="form-control" required value={formData.stock} onChange={e => setFormData({...formData, stock: e.target.value})} />
+                      <input type="number" min="0" className="form-control" required value={formData.stock} onChange={e => setFormData({...formData, stock: e.target.value})} />
                     </div>
                     <div className="col-6">
                       <label className="form-label text-muted small fw-bold">Unidad (Ej: kg)</label>
                       <input type="text" className="form-control" required value={formData.unidad} onChange={e => setFormData({...formData, unidad: e.target.value})} />
                     </div>
                   </div>
-                  <div className="mb-4">
+                  <div className="mb-3">
                     <label className="form-label text-muted small fw-bold">URL de la Imagen</label>
                     <input type="text" className="form-control" required value={formData.image} onChange={e => setFormData({...formData, image: e.target.value})} />
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label text-muted small fw-bold">Origen</label>
+                    <input type="text" className="form-control" placeholder="Ej: Valle del Maule" value={formData.origen} onChange={e => setFormData({...formData, origen: e.target.value})} />
+                  </div>
+                  <div className="mb-4">
+                    <label className="form-label text-muted small fw-bold">Descripción</label>
+                    <textarea className="form-control" rows="2" placeholder="Descripción del producto" value={formData.descripcion} onChange={e => setFormData({...formData, descripcion: e.target.value})}></textarea>
                   </div>
                   <button type="submit" className="btn btn-success w-100 fw-bold rounded-pill">Guardar Producto en Catálogo</button>
                 </form>
@@ -394,12 +461,49 @@ const Admin = () => {
               <div className="modal-body p-4">
                 <form onSubmit={handleEditSubmit}>
                   <div className="mb-3">
+                    <label className="form-label text-muted small fw-bold">Código</label>
+                    <input type="text" className="form-control" required value={formData.codigo} onChange={e => setFormData({...formData, codigo: e.target.value})} />
+                  </div>
+                  <div className="mb-3">
                     <label className="form-label text-muted small fw-bold">Nombre</label>
                     <input type="text" className="form-control" required value={formData.nombre} onChange={e => setFormData({...formData, nombre: e.target.value})} />
                   </div>
+                  <div className="row mb-3">
+                    <div className="col-6">
+                      <label className="form-label text-muted small fw-bold">Categoría</label>
+                      <select className="form-select" required value={formData.categoria} onChange={e => setFormData({...formData, categoria: e.target.value})}>
+                        <option value="frutas">Frutas</option>
+                        <option value="verduras">Verduras</option>
+                        <option value="organicos">Orgánicos</option>
+                        <option value="lacteos">Lácteos</option>
+                      </select>
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label text-muted small fw-bold">Precio ($)</label>
+                      <input type="number" min="0" className="form-control" required value={formData.price} onChange={e => setFormData({...formData, price: e.target.value})} />
+                    </div>
+                  </div>
+                  <div className="row mb-3">
+                    <div className="col-6">
+                      <label className="form-label text-muted small fw-bold">Stock</label>
+                      <input type="number" min="0" className="form-control" required value={formData.stock} onChange={e => setFormData({...formData, stock: e.target.value})} />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label text-muted small fw-bold">Unidad (Ej: kg)</label>
+                      <input type="text" className="form-control" required value={formData.unidad} onChange={e => setFormData({...formData, unidad: e.target.value})} />
+                    </div>
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label text-muted small fw-bold">URL de la Imagen</label>
+                    <input type="text" className="form-control" required value={formData.image} onChange={e => setFormData({...formData, image: e.target.value})} />
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label text-muted small fw-bold">Origen</label>
+                    <input type="text" className="form-control" value={formData.origen} onChange={e => setFormData({...formData, origen: e.target.value})} />
+                  </div>
                   <div className="mb-4">
-                    <label className="form-label text-muted small fw-bold">Precio ($)</label>
-                    <input type="number" className="form-control" required value={formData.price} onChange={e => setFormData({...formData, price: e.target.value})} />
+                    <label className="form-label text-muted small fw-bold">Descripción</label>
+                    <textarea className="form-control" rows="2" value={formData.descripcion} onChange={e => setFormData({...formData, descripcion: e.target.value})}></textarea>
                   </div>
                   <button type="submit" className="btn btn-primary w-100 fw-bold rounded-pill">Guardar Cambios</button>
                 </form>

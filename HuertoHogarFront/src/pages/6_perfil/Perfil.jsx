@@ -6,7 +6,7 @@ import { PEDIDOS_API, USUARIOS_API } from '../../config/api';
 const ESTADOS_PEDIDO = ['Pedido Confirmado', 'En Preparacion', 'En Camino', 'Entregado'];
 
 const Perfil = () => {
-  const { user, logout, authHeader } = useContext(AuthContext);
+  const { user, logout, authHeader, updateUser, refreshSession } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [profileData, setProfileData] = useState({
@@ -17,6 +17,7 @@ const Perfil = () => {
   });
   const [pedidos, setPedidos] = useState([]);
   const [loadingPedidos, setLoadingPedidos] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState(null);
 
   useEffect(() => {
     if (!user) return;
@@ -76,6 +77,7 @@ const Perfil = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    setSaveFeedback(null);
     try {
       const res = await fetch(`${USUARIOS_API}/${user.id}`, {
         method: 'PUT',
@@ -88,12 +90,15 @@ const Perfil = () => {
         }),
       });
       if (res.ok) {
-        alert('Tus datos han sido actualizados con exito.');
+        const updated = await res.json().catch(() => null);
+        updateUser?.({ name: updated?.name || profileData.name });
+        await refreshSession?.();
+        setSaveFeedback({ type: 'success', message: 'Tus datos han sido actualizados con éxito.' });
       } else {
-        alert('No se pudieron guardar los cambios. Intenta de nuevo.');
+        setSaveFeedback({ type: 'danger', message: 'No se pudieron guardar los cambios. Intenta de nuevo.' });
       }
     } catch {
-      alert('Error al guardar los datos.');
+      setSaveFeedback({ type: 'danger', message: 'Error al guardar los datos.' });
     }
   };
 
@@ -138,6 +143,11 @@ const Perfil = () => {
         <div className="card shadow-sm border-0 mb-4">
           <div className="card-body p-4">
             <h3 className="card-title mb-4">Actualizar Mis Datos</h3>
+            {saveFeedback && (
+              <div className={`alert alert-${saveFeedback.type}`} role="alert">
+                {saveFeedback.message}
+              </div>
+            )}
             <form onSubmit={handleSave}>
               <div className="row g-3">
                 <div className="col-md-6">
@@ -232,7 +242,7 @@ const Perfil = () => {
                           <button
                             type="button"
                             className="btn btn-sm btn-outline-success"
-                            onClick={() => navigate('/seguimiento')}
+                            onClick={() => navigate(`/seguimiento?codigo=${encodeURIComponent(pedido.codigo)}`)}
                           >
                             Rastrear
                           </button>
